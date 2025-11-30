@@ -2,6 +2,9 @@
 import Base from '@/layouts/Base.astro';
 import { useTranslations, languages, getLocalizedPath, type Lang } from '@/i18n/translations';
 import { kayakTeam, mistySunrise } from '@/assets/images';
+import fs from 'node:fs';
+import path from 'node:path';
+import matter from 'gray-matter';
 
 export function getStaticPaths() {
   return Object.keys(languages).map((lang) => ({ params: { lang } }));
@@ -10,25 +13,35 @@ export function getStaticPaths() {
 const { lang } = Astro.params as { lang: Lang };
 const t = useTranslations(lang);
 
-// TODO: Replace with Tina CMS data fetching
-const posts = [
-  {
-    slug: 'getting-started-kayak-tours',
-    title: lang === 'es' ? 'Cómo empezar con los tours de kayak' : lang === 'ru' ? 'Первый раз на каяке' : 'Getting Started with Kayak Tours',
-    excerpt: lang === 'es' ? 'Todo lo que necesitas saber antes de tu primera aventura en kayak en el delta del Tigre.' : lang === 'ru' ? 'Все, что вам нужно знать перед вашим первым приключением на каяке в дельте Тигре.' : 'Everything you need to know before your first kayaking adventure in the Tigre delta.',
-    date: '2025-02-17',
-    image: kayakTeam.src,
-    tags: ['Beginners', 'Tips'],
-  },
-  {
-    slug: 'sunrise-on-kayaks',
-    title: lang === 'es' ? 'Amaneceres en kayak' : lang === 'ru' ? 'Рассвет на каяках' : 'Sunrise on Kayaks',
-    excerpt: lang === 'es' ? 'Los amaneceres mágicos del delta vistos desde el agua. Una experiencia única que solo se vive en kayak.' : lang === 'ru' ? 'Волшебные рассветы дельты с воды. Уникальный опыт, который можно пережить только на каяке.' : 'The magical delta sunrises seen from the water. A unique experience only possible on a kayak.',
-    date: '2025-05-20',
-    image: mistySunrise.src,
-    tags: ['Experience', 'Nature'],
-  },
-];
+// Map image paths to actual images
+const imageMap: Record<string, string> = {
+  '/images/kayak-team.jpg': kayakTeam.src,
+  '/images/misty-sunrise.jpg': mistySunrise.src,
+};
+
+// Read all blog posts for the current language
+const blogDir = path.join(process.cwd(), 'src/content/blog');
+const blogFiles = fs.readdirSync(blogDir).filter(f => f.endsWith(`-${lang}.md`));
+
+const posts = blogFiles.map(file => {
+  const filePath = path.join(blogDir, file);
+  const fileContent = fs.readFileSync(filePath, 'utf-8');
+  const { data } = matter(fileContent);
+
+  // Create excerpt from body (first paragraph)
+  const bodyText = data.body || '';
+  const firstParagraph = bodyText.split('\n\n')[0].replace(/[#*_]/g, '').trim();
+  const excerpt = firstParagraph.length > 150 ? firstParagraph.substring(0, 150) + '...' : firstParagraph;
+
+  return {
+    slug: data.slug,
+    title: data.title,
+    excerpt,
+    date: data.date,
+    image: imageMap[data.image] || data.image,
+    tags: data.tags || [],
+  };
+}).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
 const formatDate = (dateStr: string) => {
   const date = new Date(dateStr);
@@ -76,7 +89,7 @@ const formatDate = (dateStr: string) => {
               </a>
               <div class="p-6">
                 <div class="flex flex-wrap gap-2 mb-3">
-                  {post.tags.map((tag) => (
+                  {post.tags.map((tag: string) => (
                     <span class="px-2 py-1 bg-primary-50 text-primary-600 text-xs font-medium rounded">
                       {tag}
                     </span>

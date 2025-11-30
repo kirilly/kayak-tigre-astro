@@ -3,6 +3,9 @@ import Base from '@/layouts/Base.astro';
 import ServiceCard from '@/components/ServiceCard.astro';
 import { useTranslations, languages, type Lang } from '@/i18n/translations';
 import { deltaNature, mistySunrise, paranaSunrise } from '@/assets/images';
+import fs from 'node:fs';
+import path from 'node:path';
+import matter from 'gray-matter';
 
 export function getStaticPaths() {
   return Object.keys(languages).map((lang) => ({ params: { lang } }));
@@ -11,58 +14,44 @@ export function getStaticPaths() {
 const { lang } = Astro.params as { lang: Lang };
 const t = useTranslations(lang);
 
-// TODO: Replace with Tina CMS data fetching
-const services = [
-  {
-    slug: 'delta-full-day',
-    title: lang === 'es' ? 'Esperita. Cien Vueltas del Río' : lang === 'ru' ? 'Esperita. Сто поворотов реки' : 'Esperita. Hundred River Turns',
-    image: deltaNature.src,
-    duration: lang === 'es' ? 'Día completo' : lang === 'ru' ? 'Весь день' : 'Full day',
-    price: { adult: 65, child: 50, currency: 'USD' },
-    minAge: 4,
-    rating: 5,
-    reviewCount: 12,
-  },
-  {
-    slug: 'torito-half-day',
-    title: lang === 'es' ? 'Torito. Paseo Corto' : lang === 'ru' ? 'Torito. Короткий маршрут' : 'Torito. Short Tour',
-    image: mistySunrise.src,
-    duration: lang === 'es' ? 'Medio día' : lang === 'ru' ? 'Полдня' : 'Half day',
-    price: { adult: 45, child: 35, currency: 'USD' },
-    minAge: 4,
-    rating: 5,
-    reviewCount: 8,
-  },
-  {
-    slug: 'private-tour',
-    title: lang === 'es' ? 'Tour Privado' : lang === 'ru' ? 'Индивидуальный тур' : 'Private Tour',
-    image: paranaSunrise.src,
-    duration: lang === 'es' ? 'Flexible' : lang === 'ru' ? 'Гибкий' : 'Flexible',
-    price: { adult: 150, child: 100, currency: 'USD' },
-    minAge: 4,
-    rating: 5,
-    reviewCount: 5,
-  },
-];
+// Read content from markdown file
+const contentPath = path.join(process.cwd(), `src/content/services/services-${lang}.md`);
+const fileContent = fs.readFileSync(contentPath, 'utf-8');
+const { data: pageContent } = matter(fileContent);
+
+// Map image paths to actual images
+const imageMap: Record<string, string> = {
+  '/images/delta-nature.jpg': deltaNature.src,
+  '/images/misty-sunrise.jpg': mistySunrise.src,
+  '/images/parana-sunrise.jpg': paranaSunrise.src,
+};
+
+// Transform services data with proper image mapping
+const services = pageContent.services.map((service: any) => ({
+  slug: service.slug,
+  title: service.title,
+  image: imageMap[service.image] || service.image,
+  duration: service.duration,
+  price: { adult: service.priceAdult, child: service.priceChild, currency: service.currency },
+  minAge: service.minAge,
+  rating: service.rating,
+  reviewCount: service.reviewCount,
+}));
 ---
 
 <Base
-  title={t('services.title')}
+  title={pageContent.pageTitle}
   lang={lang}
-  description={lang === 'es' ? 'Descubre nuestros tours de kayak y SUP en el delta del Tigre' : lang === 'ru' ? 'Откройте для себя наши туры на каяках и SUP в дельте Тигре' : 'Discover our kayak and SUP tours in the Tigre delta'}
+  description={pageContent.pageDescription}
 >
   <!-- Header -->
   <section class="pt-24 pb-12 bg-gradient-to-b from-primary-600 to-primary-700">
     <div class="container mx-auto px-4 text-center">
       <h1 class="text-4xl md:text-5xl font-bold text-white mb-4">
-        {t('services.title')}
+        {pageContent.pageTitle}
       </h1>
       <p class="text-primary-100 max-w-2xl mx-auto">
-        {lang === 'es'
-          ? 'Elegí la aventura perfecta para vos. Desde principiantes hasta expertos, tenemos algo para todos.'
-          : lang === 'ru'
-          ? 'Выберите идеальное приключение для себя. От новичков до экспертов — у нас есть что-то для каждого.'
-          : 'Choose the perfect adventure for you. From beginners to experts, we have something for everyone.'}
+        {pageContent.pageDescription}
       </p>
     </div>
   </section>
@@ -71,7 +60,7 @@ const services = [
   <section class="py-16">
     <div class="container mx-auto px-4">
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {services.map((service) => (
+        {services.map((service: any) => (
           <ServiceCard {...service} lang={lang} />
         ))}
       </div>
