@@ -2,6 +2,9 @@
 import Base from '@/layouts/Base.astro';
 import { useTranslations, languages, type Lang } from '@/i18n/translations';
 import { kayakTeam } from '@/assets/images';
+import fs from 'node:fs';
+import path from 'node:path';
+import matter from 'gray-matter';
 
 export function getStaticPaths() {
   return Object.keys(languages).map((lang) => ({ params: { lang } }));
@@ -10,46 +13,10 @@ export function getStaticPaths() {
 const { lang } = Astro.params as { lang: Lang };
 const t = useTranslations(lang);
 
-const content = {
-  en: {
-    title: 'About Kayak Tigre',
-    intro: 'We are passionate about sharing the natural beauty of the Tigre Delta with visitors from around the world.',
-    story: 'Founded by local guides with years of experience navigating the delta\'s intricate waterways, Kayak Tigre offers authentic, sustainable tours that connect you with nature.',
-    mission: 'Our mission is to provide unforgettable experiences while protecting and preserving the unique ecosystem of the Tigre Delta for future generations.',
-    values: [
-      { title: 'Safety First', description: 'Your safety is our top priority. All tours include certified guides and quality equipment.' },
-      { title: 'Sustainability', description: 'We practice leave-no-trace principles and support local conservation efforts.' },
-      { title: 'Local Expertise', description: 'Our guides are locals who know every channel, island, and secret spot.' },
-      { title: 'Personalized Experience', description: 'Small groups ensure a personalized, memorable adventure.' },
-    ],
-  },
-  es: {
-    title: 'Sobre Kayak Tigre',
-    intro: 'Nos apasiona compartir la belleza natural del Delta del Tigre con visitantes de todo el mundo.',
-    story: 'Fundado por guías locales con años de experiencia navegando los intrincados canales del delta, Kayak Tigre ofrece tours auténticos y sostenibles que te conectan con la naturaleza.',
-    mission: 'Nuestra misión es brindar experiencias inolvidables mientras protegemos y preservamos el ecosistema único del Delta del Tigre para las generaciones futuras.',
-    values: [
-      { title: 'Seguridad Primero', description: 'Tu seguridad es nuestra máxima prioridad. Todos los tours incluyen guías certificados y equipos de calidad.' },
-      { title: 'Sostenibilidad', description: 'Practicamos principios de no dejar rastro y apoyamos los esfuerzos de conservación local.' },
-      { title: 'Experiencia Local', description: 'Nuestros guías son locales que conocen cada canal, isla y lugar secreto.' },
-      { title: 'Experiencia Personalizada', description: 'Grupos pequeños aseguran una aventura personalizada y memorable.' },
-    ],
-  },
-  ru: {
-    title: 'О Kayak Tigre',
-    intro: 'Мы увлечены тем, чтобы делиться природной красотой дельты Тигре с посетителями со всего мира.',
-    story: 'Основанная местными гидами с многолетним опытом навигации по запутанным водным путям дельты, Kayak Tigre предлагает аутентичные, устойчивые туры, которые соединяют вас с природой.',
-    mission: 'Наша миссия — предоставлять незабываемые впечатления, защищая и сохраняя уникальную экосистему дельты Тигре для будущих поколений.',
-    values: [
-      { title: 'Безопасность прежде всего', description: 'Ваша безопасность — наш главный приоритет. Все туры включают сертифицированных гидов и качественное оборудование.' },
-      { title: 'Устойчивость', description: 'Мы практикуем принципы «не оставлять следов» и поддерживаем местные природоохранные инициативы.' },
-      { title: 'Местная экспертиза', description: 'Наши гиды — местные жители, которые знают каждый канал, остров и секретное место.' },
-      { title: 'Персональный опыт', description: 'Небольшие группы обеспечивают персонализированное, запоминающееся приключение.' },
-    ],
-  },
-};
-
-const pageContent = content[lang];
+// Read content from markdown file
+const contentPath = path.join(process.cwd(), `src/content/pages/about-${lang}.md`);
+const fileContent = fs.readFileSync(contentPath, 'utf-8');
+const { data: pageContent } = matter(fileContent);
 ---
 
 <Base title={t('about.title')} lang={lang}>
@@ -78,7 +45,7 @@ const pageContent = content[lang];
         </div>
         <div>
           <h2 class="text-3xl font-bold text-gray-900 mb-6">
-            {lang === 'es' ? 'Nuestra Historia' : lang === 'ru' ? 'Наша история' : 'Our Story'}
+            {pageContent.storyHeading}
           </h2>
           <p class="text-gray-600 mb-6">
             {pageContent.story}
@@ -95,10 +62,10 @@ const pageContent = content[lang];
   <section class="py-16 bg-gray-50">
     <div class="container mx-auto px-4">
       <h2 class="text-3xl font-bold text-gray-900 text-center mb-12">
-        {lang === 'es' ? 'Nuestros Valores' : lang === 'ru' ? 'Наши ценности' : 'Our Values'}
+        {pageContent.valuesHeading}
       </h2>
       <div class="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-        {pageContent.values.map((value) => (
+        {pageContent.values.map((value: { title: string; description: string }) => (
           <div class="bg-white p-6 rounded-xl shadow-sm">
             <div class="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center mb-4">
               <svg class="w-6 h-6 text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -117,14 +84,10 @@ const pageContent = content[lang];
   <section class="py-16">
     <div class="container mx-auto px-4 text-center">
       <h2 class="text-3xl font-bold text-gray-900 mb-6">
-        {lang === 'es' ? '¿Listo para la aventura?' : lang === 'ru' ? 'Готовы к приключению?' : 'Ready for Adventure?'}
+        {pageContent.ctaHeading}
       </h2>
       <p class="text-gray-600 mb-8 max-w-2xl mx-auto">
-        {lang === 'es'
-          ? 'Contáctanos hoy para planificar tu próxima experiencia en el delta.'
-          : lang === 'ru'
-          ? 'Свяжитесь с нами сегодня, чтобы спланировать ваше следующее приключение в дельте.'
-          : 'Contact us today to plan your next delta experience.'}
+        {pageContent.ctaText}
       </p>
       <a
         href="https://wa.me/5491112345678"
